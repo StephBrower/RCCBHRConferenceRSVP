@@ -93,6 +93,18 @@ section{padding:72px 24px;max-width:1080px;margin:0 auto}
 .strip figcaption{position:absolute;left:0;right:0;bottom:0;padding:26px 16px 12px;color:#fff;font-size:12px;letter-spacing:.24em;font-weight:700;
  background:linear-gradient(transparent,rgba(0,0,0,.65))}
 
+
+/* Calendar holds: shown only after a Yes RSVP email is prepared */
+.calendar-panel{display:none;margin:24px auto 0;padding:25px 20px;background:#fff8f7;border:1px solid #f1d3d5;border-radius:20px;text-align:center}
+.calendar-panel.show{display:block;animation:fadeUp .5s}
+.calendar-panel h3{font-size:20px;margin:0 0 8px;color:#1a1a1a}
+.calendar-panel p{font-size:14px;line-height:1.5;color:#5a5a5a;margin:0 0 16px}
+.calendar-links{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.calendar-links a,.calendar-download{display:inline-block;padding:13px 17px;border-radius:99px;text-decoration:none;font-size:13px;font-weight:700;line-height:1.4}
+.calendar-links a{background:#e41e2b;color:#fff}
+.calendar-download{margin-top:13px;background:#fff;border:1px solid #e41e2b;color:#b5121b;cursor:pointer;font-family:inherit}
+.calendar-panel .calendar-note{font-size:12px;margin:13px 0 0}
+
 /* RSVP */
 .rsvp{background:#fff;border:1px solid #F1D3D5;border-radius:28px;padding:48px clamp(22px,5vw,60px);max-width:720px;margin:0 auto;text-align:center;box-shadow:0 30px 70px rgba(181,18,27,.12)}
 .rsvp h2{font-size:clamp(26px,4vw,36px);margin:12px 0 8px}
@@ -220,6 +232,14 @@ footer i{color:var(--red);font-style:normal}
       </div>
 
       <p class="msg" id="msg" aria-live="polite"></p>
+
+      <div class="calendar-panel" id="calendarPanel" aria-live="polite">
+        <h3>Save your dates!</h3>
+        <p>Add your selected conference days to Outlook as all-day <strong>Busy</strong> holds.</p>
+        <div class="calendar-links" id="calendarLinks"></div>
+        <button type="button" class="calendar-download" id="calendarDownload">Download all selected dates (.ics)</button>
+        <p class="calendar-note">Outlook opens each selected day ready to review and Save. For a single download containing all selected days, use the calendar file. Check that Outlook shows <strong>Busy</strong> before saving.</p>
+      </div>
       <div class="done" id="done" aria-live="polite"><p class="big" id="doneText">Cheers! 🥤</p><p id="doneSub">Your email is open. Just hit send.</p></div>
     </div>
   </section>
@@ -288,6 +308,71 @@ footer i{color:var(--red);font-style:normal}
       days=document.getElementById("days"), msg=document.getElementById("msg"),
       done=document.getElementById("done");
 
+
+  /* Calendar holds for selected attendance days. No calendar is changed automatically. */
+  var calendarPanel=document.getElementById("calendarPanel"),
+      calendarLinks=document.getElementById("calendarLinks"),
+      calendarDownload=document.getElementById("calendarDownload"),
+      calendarPicked=[];
+  var calendarDays={
+    "March 30":{start:"2027-03-30",end:"2027-03-31",label:"March 30"},
+    "March 31":{start:"2027-03-31",end:"2027-04-01",label:"March 31"},
+    "April 1":{start:"2027-04-01",end:"2027-04-02",label:"April 1"}
+  };
+  function outlookHold(day){
+    var d=calendarDays[day], q=new URLSearchParams({
+      path:"/calendar/action/compose",rru:"addevent",
+      subject:"RCCB HR Conference | Powered by Our People",
+      startdt:d.start,enddt:d.end,allday:"true",freebusy:"busy",
+      remindminsbeforestart:"10080",
+      location:"MGM Grand, Las Vegas, NV",
+      body:"Conference calendar hold for "+d.label+", 2027. RSVP separately through the invitation."
+    });
+    return "https://outlook.office.com/calendar/deeplink/compose?"+q.toString();
+  }
+  function renderCalendar(picked){
+    calendarPicked=picked.slice();calendarLinks.textContent="";
+    picked.forEach(function(day){
+      var link=document.createElement("a");link.href=outlookHold(day);
+      link.target="_blank";link.rel="noopener noreferrer";
+      link.textContent="Add "+calendarDays[day].label+" to Outlook ↗";
+      calendarLinks.appendChild(link);
+    });
+    calendarPanel.classList.add("show");
+  }
+  function icsEscape(v){return String(v).replace(/\\/g,"\\\\").replace(/\n/g,"\\n").replace(/,/g,"\\,").replace(/;/g,"\\;");}
+  function icsFold(line){
+    /* Fold at 75 UTF-8 octets, per RFC 5545. */
+    var out=[],part="",size=0;
+    for(var ch of line){
+      var bytes=new TextEncoder().encode(ch).length;
+      if(size+bytes>75){out.push(part);part=" "+ch;size=1+bytes;}
+      else{part+=ch;size+=bytes;}
+    }
+    out.push(part);return out.join("\r\n");
+  }
+  calendarDownload.addEventListener("click",function(){
+    if(!calendarPicked.length)return;
+    var now=new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
+    var lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//RCCB//HR Conference Calendar Holds//EN","CALSCALE:GREGORIAN","X-WR-CALNAME:RCCB HR Conference 2027"];
+    calendarPicked.forEach(function(day){
+      var d=calendarDays[day];
+      lines.push("BEGIN:VEVENT","UID:rccb-hrconference-2027-"+d.start+"@rccb-invitation",
+        "DTSTAMP:"+now,"DTSTART;VALUE=DATE:"+d.start.replace(/-/g,""),
+        "DTEND;VALUE=DATE:"+d.end.replace(/-/g,""),
+        "SUMMARY:"+icsEscape("RCCB HR Conference | Powered by Our People"),
+        "LOCATION:"+icsEscape("MGM Grand, Las Vegas, NV"),
+        "DESCRIPTION:"+icsEscape("Conference calendar hold for "+d.label+", 2027. RSVP separately through the invitation."),
+        "TRANSP:OPAQUE","STATUS:CONFIRMED",
+        "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Conference reminder","TRIGGER:-P7D","END:VALARM","END:VEVENT");
+    });
+    lines.push("END:VCALENDAR");
+    var ics=lines.map(icsFold).join("\r\n")+"\r\n";
+    var blob=new Blob([ics],{type:"text/calendar;charset=utf-8"}),u=URL.createObjectURL(blob);
+    var a=document.createElement("a");a.href=u;a.download="RCCB-HR-Conference-2027-calendar-holds.ics";
+    document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},1500);
+  });
+
   function mail(subject,body){
     window.location.href="mailto:"+TO+"?cc="+encodeURIComponent(CC)+
       "&subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
@@ -306,11 +391,11 @@ footer i{color:var(--red);font-style:normal}
 
   yes.addEventListener("click",function(){
     yes.setAttribute("aria-pressed","true"); no.setAttribute("aria-pressed","false");
-    days.classList.add("show"); done.classList.remove("show"); msg.textContent=""; burst(yes);
+    days.classList.add("show"); done.classList.remove("show"); calendarPanel.classList.remove("show"); msg.textContent=""; burst(yes);
   });
   no.addEventListener("click",function(){
     no.setAttribute("aria-pressed","true"); yes.setAttribute("aria-pressed","false");
-    days.classList.remove("show"); msg.textContent="";
+    days.classList.remove("show"); calendarPanel.classList.remove("show"); msg.textContent="";
     mail("Powered by Our People RCCB HR Conference | Decline",
       "Hi Maria,\r\n\r\nUnfortunately, I'm unable to attend the Powered by Our People RCCB HR Conference, March 30 - April 1.\r\n\r\nThank you for the invitation.");
     document.getElementById("doneText").textContent="Thanks for letting us know.";
@@ -324,6 +409,7 @@ footer i{color:var(--red);font-style:normal}
     var all=["March 30","March 31","April 1"].map(function(d){return "["+(picked.indexOf(d)>-1?"X":"  ")+"] "+d;}).join("\r\n");
     mail("Powered by Our People RCCB HR Conference | Accept",
       "Hi Maria,\r\n\r\nYes, I'm happy to confirm that I can attend the Powered by Our People RCCB HR Conference, March 30 - April 1 at the MGM Grand in Las Vegas.\r\n\r\nDates I can attend:\r\n"+all+"\r\n\r\nThank you!");
+    renderCalendar(picked);
     burst(this);
     document.getElementById("doneText").textContent="Cheers! See you in Vegas 🥤";
     document.getElementById("doneSub").textContent="Your email is open. Just hit send.";
