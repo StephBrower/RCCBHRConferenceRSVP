@@ -105,6 +105,12 @@ section{padding:72px 24px;max-width:1080px;margin:0 auto}
 .calendar-download{margin-top:13px;background:#fff;border:1px solid #e41e2b;color:#b5121b;cursor:pointer;font-family:inherit}
 .calendar-panel .calendar-note{font-size:12px;margin:13px 0 0}
 
+/* RSVP audience routing */
+.audience-picker{border:0;display:flex;flex-wrap:wrap;justify-content:center;gap:10px 16px;margin:22px auto 0;padding:0}
+.audience-picker legend{font-weight:700;font-size:13px;letter-spacing:.08em;margin:0 auto 10px}
+.audience-picker label{display:flex;align-items:center;gap:8px;border:1px solid #EADADB;border-radius:16px;padding:12px 15px;cursor:pointer;font-size:14px;font-weight:600}
+.audience-picker input{accent-color:var(--red);width:17px;height:17px}
+.audience-picker label:has(input:checked){border-color:var(--red);background:#FFF5F5}
 /* RSVP */
 .rsvp{background:#fff;border:1px solid #F1D3D5;border-radius:28px;padding:48px clamp(22px,5vw,60px);max-width:720px;margin:0 auto;text-align:center;box-shadow:0 30px 70px rgba(181,18,27,.12)}
 .rsvp h2{font-size:clamp(26px,4vw,36px);margin:12px 0 8px}
@@ -228,6 +234,11 @@ footer i{color:var(--red);font-style:normal}
       <h2>Will you join us?</h2>
       <p>Let us know below. Your reply opens in Outlook, ready to send.</p>
 
+      <fieldset class="audience-picker" aria-label="Conference RSVP audience">
+        <legend>I'm responding as:</legend>
+        <label><input type="radio" name="audience" value="executive" checked> Executive / Leadership</label>
+        <label><input type="radio" name="audience" value="hr"> HR Team Member</label>
+      </fieldset>
       <div class="choice" role="group" aria-label="RSVP choice">
         <button type="button" class="yes" id="btnYes" aria-pressed="false">YES, I CAN ATTEND</button>
         <button type="button" class="no" id="btnNo" aria-pressed="false">REGRETFULLY, I CANNOT ATTEND</button>
@@ -259,7 +270,8 @@ footer i{color:var(--red);font-style:normal}
 
 <script>
 (function(){
-  var TO="Stephanie.brower@reyesccb.com", CC="liza.dinh@reyesccb.com";
+  var TO="Maria.Lane@reyesccb.com", CC="liza.dinh@reyesccb.com";
+    var HR_TO="Stephanie.Brower@reyesccb.com", HR_CC="liza.dinh@reyesccb.com";
   var EVENT=new Date("2027-03-30T08:00:00-07:00");
   var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -383,8 +395,13 @@ footer i{color:var(--red);font-style:normal}
     document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},1500);
   });
 
+  function selectedAudience(){
+    return document.querySelector('input[name="audience"]:checked').value;
+  }
   function mail(subject,body){
-    window.location.href="mailto:"+TO+"?cc="+encodeURIComponent(CC)+
+    var hr=selectedAudience()==="hr";
+    var to=hr?HR_TO:TO, cc=hr?HR_CC:CC;
+    window.location.href="mailto:"+to+"?cc="+encodeURIComponent(cc)+
       "&subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
   }
   function burst(btn){
@@ -407,7 +424,7 @@ footer i{color:var(--red);font-style:normal}
     no.setAttribute("aria-pressed","true"); yes.setAttribute("aria-pressed","false");
     days.classList.remove("show"); calendarPanel.classList.remove("show"); msg.textContent="";
     mail("Powered by Our People RCCB HR Conference | Decline",
-      "Hi Maria,\r\n\r\nUnfortunately, I'm unable to attend the Powered by Our People RCCB HR Conference, March 30 - April 1.\r\n\r\nThank you for the invitation.");
+      (selectedAudience()==="hr"?"Hi Stephanie and Liza,":"Hi Maria,")+"\r\n\r\nUnfortunately, I'm unable to attend the Powered by Our People RCCB HR Conference, March 30 - April 1.\r\n\r\nThank you for the invitation.");
     document.getElementById("doneText").textContent="Thanks for letting us know.";
     document.getElementById("doneSub").textContent="Your email is open. Just hit send. We'll miss you!";
     done.classList.add("show");
@@ -418,7 +435,7 @@ footer i{color:var(--red);font-style:normal}
     msg.textContent="";
     var all=["March 30","March 31","April 1"].map(function(d){return "["+(picked.indexOf(d)>-1?"X":"  ")+"] "+d;}).join("\r\n");
     mail("Powered by Our People RCCB HR Conference | Accept",
-      "Hi Maria,\r\n\r\nYes, I'm happy to confirm that I can attend the Powered by Our People RCCB HR Conference, March 30 - April 1 at the MGM Grand in Las Vegas.\r\n\r\nDates I can attend:\r\n"+all+"\r\n\r\nThank you!");
+      (selectedAudience()==="hr"?"Hi Stephanie and Liza,":"Hi Maria,")+"\r\n\r\nYes, I'm happy to confirm that I can attend the Powered by Our People RCCB HR Conference, March 30 - April 1 at the MGM Grand in Las Vegas.\r\n\r\nDates I can attend:\r\n"+all+"\r\n\r\nThank you!");
     renderCalendar(picked);
     burst(this);
     document.getElementById("doneText").textContent="Cheers! See you in Vegas 🥤";
